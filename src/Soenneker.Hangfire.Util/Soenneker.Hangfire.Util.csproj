@@ -46,6 +46,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Hangfire.SkipMissedRuns" Version="11.0.720" />
+        <PackageReference Include="Soenneker.Hangfire.SkipMissedRuns" Version="11.0.721" />
     </ItemGroup>
 </Project>
