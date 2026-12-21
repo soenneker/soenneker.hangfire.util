@@ -13,6 +13,17 @@ namespace Soenneker.Hangfire.Util;
 /// <inheritdoc cref="IHangfireUtil" />
 public sealed class HangfireUtil : IHangfireUtil
 {
+    private static readonly Action<ILogger, string, string?, string?, Exception?> _logSkipped =
+        LoggerMessage.Define<string, string?, string?>(LogLevel.Warning, default, "Unhandled failed job {Key} ({Type})\nDetails: {Details}");
+    private static readonly Action<ILogger, int, Exception?> _logFailed =
+        LoggerMessage.Define<int>(LogLevel.Information, default, "Deleted {Count} failed jobs.");
+    private static readonly Action<ILogger, int, Exception?> _logSucceeded =
+        LoggerMessage.Define<int>(LogLevel.Information, default, "Deleted {Count} successful jobs.");
+    private static readonly Action<ILogger, int, Exception?> _logRemoved =
+        LoggerMessage.Define<int>(LogLevel.Information, default, "Removed {Count} recurring jobs.");
+    private static readonly Action<ILogger, int, int, Exception?> _logPurged =
+        LoggerMessage.Define<int, int>(LogLevel.Information, default, "Purged {Expired} expired-failed + {Deleted} deleted jobs.");
+
     private readonly ILogger<HangfireUtil> _logger;
     private readonly HangfireUtilOptions _options;
 
@@ -78,10 +89,10 @@ public sealed class HangfireUtil : IHangfireUtil
                 (dto, key) =>
                 {
                     if (_options.NotifyOnUnhandledFailedJobs && dto != null)
-                        _logger.LogWarning("Unhandled failed job {Key} ({Type})\nDetails: {Details}", key, dto.ExceptionType, dto.ExceptionDetails);
+                        _logSkipped(_logger, key, dto.ExceptionType, dto.ExceptionDetails, null);
                 });
 
-            _logger.LogInformation("Deleted {Count} failed jobs.", deleted);
+            _logFailed(_logger, deleted, null);
         }
         catch (Exception ex)
         {
@@ -100,7 +111,7 @@ public sealed class HangfireUtil : IHangfireUtil
             int deleted = PageDelete("failed", monitor.FailedJobs, _ => true); // delete every key returned
 
 
-            _logger.LogInformation("Deleted {Count} failed jobs.", deleted);
+            _logFailed(_logger, deleted, null);
         }
         catch (Exception ex)
         {
@@ -119,7 +130,7 @@ public sealed class HangfireUtil : IHangfireUtil
             int deleted = PageDelete("succeeded", monitor.SucceededJobs,
                 dto => dto is null || (_options.ShouldDeleteSucceededJob?.Invoke(dto) ?? false));
 
-            _logger.LogInformation("Deleted {Count} successful jobs.", deleted);
+            _logSucceeded(_logger, deleted, null);
         }
         catch (Exception ex)
         {
@@ -139,7 +150,7 @@ public sealed class HangfireUtil : IHangfireUtil
             removed++;
         }
 
-        _logger.LogInformation("Removed {Count} recurring jobs.", removed);
+        _logRemoved(_logger, removed, null);
     }
 
     public void PurgeHangfireGarbage()
@@ -152,7 +163,7 @@ public sealed class HangfireUtil : IHangfireUtil
         // 2) everything that still sits in the deleted bucket
         int alreadyDeleted = PageDelete("deleted", monitor.DeletedJobs, _ => true);
 
-        _logger.LogInformation("Purged {Expired} expired-failed + {Deleted} deleted jobs.", expired, alreadyDeleted);
+        _logPurged(_logger, expired, alreadyDeleted, null);
     }
 
     private static bool IsJobExpired(FailedJobDto? dto)
